@@ -10,11 +10,9 @@
 |---|---|
 | `ControlPanel.pd` | Панель порогов и кнопок (только GUI + `send`/`receive`) |
 | `Untitled-6.pd` | Движок: вход, оценка высоты, логика полос, воспроизведение |
-| `ControlPanel.mxt` / `Untitled-6.mxt` | Те же патчи в текстовом формате Max (запасная копия) |
 | `single-beep.wav` | Тихий сигнал (`SF`) |
 | `taymer--bip-bip-bip.wav` | Громкий сигнал (`SL`) |
-| `fantastic-siren.wav` | В папке есть, патчами сейчас не открывается |
-| `externals/` | Зарезервировано под внешние объекты (сейчас пусто) |
+| `externals/` | Внешние объекты Pd (в т.ч. запасной `fiddle~`, если решим класть сюда) |
 
 Рабочая пара в **Pure Data**: `ControlPanel.pd` + `Untitled-6.pd` в **одном** процессе Pd (общие имена `send`/`receive`).
 
@@ -170,8 +168,6 @@ C:\Program Files\Pd\extra\fiddle~\fiddle~-help.pd
 - Панель → движок: все `Fr*`, `Tl*`, `F*_c_*`, `F*_d_*`, `M`, `Param`, `Time`, `ClockOn`.
 - Движок → панель: счётчики `*_f_*` / `*_l_*`, `Hour`, `Minute`.
 - Только внутри движка: `SF`, `SL`, `print`, `fid4096_1_20_0_mtof`.
-
-Копии `.mxt` сами по себе с `.pd` не общаются — либо пара `.pd` в Pd, либо пара `.mxt` в Max.
 
 ## Git
 
