@@ -21,7 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 object PdBridge {
 
     private const val TAG = "PdBridge"
-    private const val INITIAL_RAMP_LEVEL = 0.2f
+    private const val ALERT_VOLUME = 1f
 
     fun interface FloatListener {
         fun onFloat(source: String, value: Float)
@@ -60,9 +60,6 @@ object PdBridge {
 
     @Volatile
     private var lastTriggerKind: String? = null
-
-    @Volatile
-    private var lastRampLevel: Float = INITIAL_RAMP_LEVEL
 
     @Volatile
     private var micPassthroughSeconds: Int = MicPassthrough.DEFAULT_SECONDS
@@ -142,7 +139,7 @@ object PdBridge {
     }
 
     /**
-     * Распаковывает патчи и WAV, открывает движок, шлёт пресет A и Param. Аудиовход стартует только вместе с анализом.
+     * Распаковывает патчи, открывает движок, шлёт пресет A. Аудиовход стартует только вместе с анализом.
      */
     @Synchronized
     fun start(context: Context) {
@@ -156,9 +153,8 @@ object PdBridge {
         TriggerLog.init(app)
         micPassthroughSeconds = MicPassthrough.loadSeconds(app)
         micPassthroughEnabled = MicPassthrough.isEnabled(app)
-        publishStatus("Распаковка патчей и WAV…")
+        publishStatus("Распаковка патчей…")
         val pdDir = unpackAssets(app)
-        rewriteWavPaths(pdDir)
 
         AudioParameters.init(app)
         val audioManager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -192,13 +188,11 @@ object PdBridge {
         PdChannels.displayNames.forEach { name ->
             PdBase.subscribe(name)
         }
-        PdBase.subscribe(PdChannels.VOL_RAMP)
         PdBase.subscribe("print")
 
         engineStarted = true
 
         sendPresetA()
-        sendBang(PdChannels.PARAM)
         sendBang(PdChannels.CLOCK_ON)
         sendSystemTime()
         sendBandEnables()
@@ -244,7 +238,6 @@ object PdBridge {
         PdChannels.displayNames.forEach { name ->
             PdBase.unsubscribe(name)
         }
-        PdBase.unsubscribe(PdChannels.VOL_RAMP)
         PdBase.unsubscribe("print")
         dispatcher?.release()
         dispatcher = null
@@ -256,7 +249,6 @@ object PdBridge {
         audioRunning = false
         lastTriggerBand = null
         lastTriggerKind = null
-        lastRampLevel = INITIAL_RAMP_LEVEL
         publishStatus("Движок остановлен")
     }
 
@@ -335,7 +327,7 @@ object PdBridge {
     }
 
     /**
-     * Повторно шлёт пресет, Param, время и M после старта аудио: до первого startAudio шины полос остаются нулевыми.
+     * Повторно шлёт пресет, время и M после старта аудио: до первого startAudio шины полос остаются нулевыми.
      */
     private fun applyEngineControls() {
 
@@ -343,7 +335,6 @@ object PdBridge {
             return
         }
         sendPresetA()
-        sendBang(PdChannels.PARAM)
         sendBang(PdChannels.CLOCK_ON)
         sendSystemTime()
         sendBandEnables()
@@ -511,10 +502,11 @@ object PdBridge {
         }
         val names = listOf(
             "Untitled-6.pd",
-            "ControlPanel.pd",
-            "single-beep.wav",
-            "taymer--bip-bip-bip.wav"
+            "ControlPanel.pd"
         )
+        listOf("single-beep.wav", "taymer--bip-bip-bip.wav").forEach { name ->
+            File(pdDir, name).delete()
+        }
         names.forEach { name ->
             context.assets.open("pd/$name").use { input ->
                 File(pdDir, name).outputStream().use { output ->
@@ -523,20 +515,6 @@ object PdBridge {
             }
         }
         return pdDir
-    }
-
-    /**
-     * Подставляет абсолютные пути WAV в распакованную копию движка.
-     */
-    private fun rewriteWavPaths(pdDir: File) {
-
-        val patch = File(pdDir, "Untitled-6.pd")
-        val quiet = File(pdDir, "single-beep.wav").absolutePath.replace('\\', '/')
-        val loud = File(pdDir, "taymer--bip-bip-bip.wav").absolutePath.replace('\\', '/')
-        val text = patch.readText(Charsets.UTF_8)
-            .replace("open single-beep.wav", "open $quiet")
-            .replace("open taymer--bip-bip-bip.wav", "open $loud")
-        patch.writeText(text, Charsets.UTF_8)
     }
 
     /**
@@ -553,7 +531,6 @@ object PdBridge {
         PdBase.setReceiver(ui)
         val listener = object : PdListener.Adapter() {
             override fun receiveFloat(source: String, x: Float) {
-                rememberRampLevel(source, x)
                 logFreqIfNeeded(source, x)
                 floatListeners.forEach { it.onFloat(source, x) }
             }
@@ -568,7 +545,6 @@ object PdBridge {
             override fun receiveList(source: String, args: Array<out Any>) {
                 if (args.isNotEmpty() && args[0] is Float) {
                     val value = args[0] as Float
-                    rememberRampLevel(source, value)
                     logFreqIfNeeded(source, value)
                     floatListeners.forEach { it.onFloat(source, value) }
                 }
@@ -577,7 +553,6 @@ object PdBridge {
         PdChannels.displayNames.forEach { name ->
             ui.addListener(name, listener)
         }
-        ui.addListener(PdChannels.VOL_RAMP, listener)
         ui.addListener("print", object : PdListener.Adapter() {
             override fun receiveList(source: String, args: Array<out Any>) {
                 rememberPrintTrigger(args)
@@ -644,22 +619,11 @@ object PdBridge {
     }
 
     /**
-     * Запоминает уровень рампы, который патч только что отдал на усиление оповещения.
-     */
-    private fun rememberRampLevel(source: String, value: Float) {
-
-        if (source != PdChannels.VOL_RAMP) {
-            return
-        }
-        lastRampLevel = value
-    }
-
-    /**
      * Пишет срабатывание в журнал сессии.
      */
     private fun recordTrigger(alert: String) {
 
-        TriggerLog.add(alert, lastTriggerBand, lastRampLevel)
+        TriggerLog.add(alert, lastTriggerBand, ALERT_VOLUME)
         lastTriggerKind = null
         lastTriggerBand = null
         startMicPassthrough()

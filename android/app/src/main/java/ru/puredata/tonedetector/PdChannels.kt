@@ -42,9 +42,7 @@ object PdChannels {
     const val SL = "SL"
     const val METRO = "M"
     const val TIME = "Time"
-    const val PARAM = "Param"
     const val CLOCK_ON = "ClockOn"
-    const val VOL_RAMP = "VolRamp"
     const val MIC_PASS = "MicPass"
 
     /**

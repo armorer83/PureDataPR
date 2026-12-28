@@ -16,7 +16,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 
 /**
- * Foreground Service движка: микрофон, воспроизведение WAV, Audio Focus.
+ * Foreground Service движка: микрофон, синтез оповещений, Audio Focus.
  */
 class PdEngineService : Service() {
 
