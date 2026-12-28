@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Частотный сторож</string>
+    <string name="app_description">Дрон-детектор по частоте тона.</string>
+    <string name="notification_channel">Движок Pure Data</string>
+    <string name="notification_title">Частотный сторож</string>
+    <string name="notification_text">Микрофон и оповещения работают</string>
+    <string name="passthrough_note">Используйте, когда внешний микрофон стоит в стороне от динамиков, иначе звук может дать обратную связь.</string>
+</resources>
